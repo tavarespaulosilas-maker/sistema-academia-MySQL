@@ -52,4 +52,61 @@ Projeto de **modelagem e implementação de um banco de dados relacional** para 
 | **brModelo** | Modelagem conceitual (DER) e lógica |
 | **Git e GitHub** | Versionamento e publicação, com commits separados por etapa |
 | **Claude (Anthropic) e Gemini Pro (Google)** | Assistentes de IA para apoio na escrita, na revisão e na explicação dos códigos (veja [Uso de IA no projeto](#uso-de-ia-no-projeto)) |
+ ## Competências demonstradas
  
+### Modelagem e teoria de banco de dados
+ 
+| Competência | Onde aparece |
+|---|---|
+| Modelagem conceitual (entidades, atributos e cardinalidades) | Diagrama conceitual em `docs/` |
+| Modelo lógico com chaves primárias e estrangeiras | Diagrama lógico em `docs/` e `01_criar_tabelas.sql` |
+| Normalização (1FN, 2FN e 3FN) com correções documentadas | `docs/normalizacao.pdf` |
+| Relacionamento N:N resolvido com tabela associativa | Tabela `Participa`, com chave primária composta |
+| Dado derivado evitado | `DataNasc` em vez de `Idade`; a idade é calculada na consulta |
+| Propriedades ACID | InnoDB, transações explícitas e teste de `ROLLBACK` |
+ 
+### SQL
+ 
+| Recurso | Exemplo no projeto |
+|---|---|
+| DDL com `CONSTRAINT`, `PRIMARY KEY`, `FOREIGN KEY` e `AUTO_INCREMENT` | `01_criar_tabelas.sql` |
+| `ON DELETE RESTRICT` e `ON DELETE CASCADE` escolhidos por regra de negócio | Matrícula e Aula (`RESTRICT`); Frequência, Participa e Notificação (`CASCADE`) |
+| `INSERT` em lote com datas relativas (`CURDATE`, `DATE_ADD`, `DATE_SUB`) | `02_dados_teste.sql` |
+| `JOIN`, `LEFT JOIN` e junções de várias tabelas | Consultas C1 a C9 |
+| Agregações com `COUNT`, `GROUP BY` e `ORDER BY` | Inscritos por aula, visitas por aluno |
+| Subconsultas com `EXISTS` e `NOT EXISTS` | Evento de bloqueio por falta de renovação |
+| `UNION ALL` combinando consultas ao `information_schema` | Verificação dos objetos criados |
+| Funções de data e hora: `DATEDIFF`, `TIMESTAMPDIFF`, `TIMEDIFF`, `DATE_FORMAT` | Avisos de vencimento, idade, tempo de treino |
+| Funções de texto e controle: `CONCAT`, `IF`, `GREATEST` | Mensagens de notificação e renovação |
+| Transações: `START TRANSACTION`, `COMMIT` e `ROLLBACK` | Dados de teste, procedure e teste de atomicidade |
+| Triggers (`AFTER UPDATE`, `OLD` e `NEW`) | `trg_aula_cancelada` |
+| Eventos agendados (`CREATE EVENT`, `STARTS`) | `evt_aviso_vencimento` e `evt_bloqueio_renovacao` |
+| Stored procedure com parâmetros e `EXIT HANDLER FOR SQLEXCEPTION` | `sp_renovar_matricula` |
+| Consulta ao catálogo (`information_schema`) | Motor das tabelas, triggers, eventos e chaves estrangeiras |
+| Scripts reexecutáveis com `DROP ... IF EXISTS` | Todos os arquivos |
+ 
+### Engenharia e boas práticas
+ 
+| Prática | Evidência |
+|---|---|
+| Ambiente reproduzível e versão de imagem fixa | `docker-compose.yml` com `mysql:8.0` |
+| Scripts numerados e com cabeçalho explicando pré-requisitos | `sql/01` a `sql/04` |
+| Dados de teste com IDs previsíveis | Contadores `AUTO_INCREMENT` iniciando em 1 |
+| Testes com resultado esperado documentado | `04_testes.sql` |
+| Dados sensíveis evitados | Forma de pagamento em vez de número de cartão |
+| Documentação das decisões e das limitações | Este README e `docs/` |
+ 
+## Modelo de dados
+ 
+### Diagrama entidade-relacionamento
+ DER
+    ALUNO ||--o{ MATRICULA : realiza
+    PLANO ||--o{ MATRICULA : possui
+    ALUNO ||--o{ FREQUENCIA : registra
+    ALUNO ||--o{ NOTIFICACAO : recebe
+    ALUNO ||--o{ PARTICIPA : "se inscreve"
+    AULA ||--o{ PARTICIPA : "tem inscritos"
+    INSTRUTOR ||--o{ AULA : ministra
+    MODALIDADE ||--o{ AULA : classifica
+
+    
