@@ -99,7 +99,6 @@ Projeto de **modelagem e implementação de um banco de dados relacional** para 
 ## Modelo de dados
  
 ### Diagrama entidade-relacionamento
- DER
     ALUNO ||--o{ MATRICULA : realiza
     PLANO ||--o{ MATRICULA : possui
     ALUNO ||--o{ FREQUENCIA : registra
@@ -108,5 +107,34 @@ Projeto de **modelagem e implementação de um banco de dados relacional** para 
     AULA ||--o{ PARTICIPA : "tem inscritos"
     INSTRUTOR ||--o{ AULA : ministra
     MODALIDADE ||--o{ AULA : classifica
-
     
+![Modelo Lógico do Banco de Dados](docs/modelo-logico.png)
+
+### Entidades
+ 
+| Tabela | Descrição |
+|---|---|
+| `Aluno` | Pessoa que contrata um plano e frequenta a academia (CPF como chave) |
+| `Instrutor` | Educador físico responsável pelas aulas (CPF como chave) |
+| `Modalidade` | Tipo de atividade: Musculação, Spinning, Pilates, Muay Thai, Funcional |
+| `Plano` | Planos comercializados, com preço, duração e tipo de acesso |
+| `Aula` | Ocorrência agendada de uma modalidade, com instrutor, sala e vagas |
+| `Matricula` | Vínculo de um aluno com um plano em um período, com status |
+| `Frequencia` | Registro de entrada e saída do aluno |
+| `Participa` | Inscrições dos alunos nas aulas (relação N:N) |
+| `Notificacao` | Fila de mensagens geradas pelas regras automáticas |
+
+### Normalização
+ 
+O modelo atende à **1FN, 2FN e 3FN**. Correções aplicadas durante o projeto:
+ 
+| Forma normal | Problema encontrado | Correção |
+|---|---|---|
+| 1FN | Modalidades modeladas como colunas (Musculação, Pilates...) | Viraram linhas de uma tabela, com um único atributo `TipoAula` |
+| 1FN | Atributo `Vagas` duplicado em `Aula` | Duplicata removida |
+| 3FN | `StatusMatric.` dentro de `Aluno`, repetindo o status da matrícula | Removido; o status fica só em `Matricula` |
+| 3FN | `Idade` é um dado derivado | Substituída por `DataNasc`; a idade é calculada na consulta |
+ 
+A análise completa, com as decisões conscientes, está em [`docs/normalizacao.pdf`](docs/Normalizacao.pdf).
+ 
+---
