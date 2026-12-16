@@ -295,5 +295,5 @@ O `sql/4-Testes.sql` executa os testes abaixo. As datas das matrículas de teste
 | Evidência | O que prova |
 |---|---|
 | ![A1](prints/A1-InnoDb.png) | As 9 tabelas, todas em InnoDB |
-| ![A2](prints/A2-Gatilhos.png) | Trigger, eventos e procedure criados |
-| ![A3](prints/A3_DadosCadastrados.png) | Dados de teste carregados |
+| ![A1](prints/A2-Gatilhos.png) | Trigger, eventos e procedure criados |
+| ![A1](prints/A3_DadosCadastrados.png) | Dados de teste carregados |
