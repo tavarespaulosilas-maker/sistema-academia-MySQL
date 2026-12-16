@@ -276,10 +276,10 @@ Se o cliente exibir `Public Key Retrieval is not allowed`, defina `allowPublicKe
  
 Requisitos: MySQL 8.0 e usuário administrador (necessário para ligar o `event_scheduler`). Execute, **nesta ordem** e com o arquivo inteiro:
  
-1. `sql/01_criar_tabelas.sql`
-2. `sql/02_dados_teste.sql`
-3. `sql/03_gatilhos_eventos.sql`
-4. `sql/04_testes.sql` (opcional, altera os dados)
+1. `sql/1-Criar-Tabelas.sql`
+2. `sql/2-Dados-Teste.sql`
+3. `sql/3-Gatilhos-Eventos.sql`
+4. `sql/4-Testes-Gerais.sql` (opcional, altera os dados)
  
 > O `01` executa `DROP DATABASE IF EXISTS Academia`. Não rode em um servidor com um banco de mesmo nome que você queira manter.
  
@@ -287,12 +287,13 @@ Requisitos: MySQL 8.0 e usuário administrador (necessário para ligar o `event_
 
 ## Testes e evidências
  
-O `sql/04_testes.sql` executa os testes abaixo. As datas das matrículas de teste são relativas ao dia da carga, então os cenários funcionam em qualquer data. Como os eventos rodam uma vez por dia, os testes executam o corpo de cada evento manualmente.
+O `sql/4-Testes.sql` executa os testes abaixo. As datas das matrículas de teste são relativas ao dia da carga, então os cenários funcionam em qualquer data. Como os eventos rodam uma vez por dia, os testes executam o corpo de cada evento manualmente.
 
 ### Estrutura do banco
+
  
 | Evidência | O que prova |
 |---|---|
-| ![A1](prints/A1_tabelas_innodb.png) | As 9 tabelas, todas em InnoDB |
-| ![A2](prints/A2_objetos_criados.png) | Trigger, eventos e procedure criados |
-| ![A3](prints/A3_dados_carregados.png) | Dados de teste carregados |
+| ![A1](prints/A1-InnoDb.png) | As 9 tabelas, todas em InnoDB |
+| ![A2](prints/A2-Gatilhos.png) | Trigger, eventos e procedure criados |
+| ![A3](prints/A3_DadosCadastrados.png) | Dados de teste carregados |
