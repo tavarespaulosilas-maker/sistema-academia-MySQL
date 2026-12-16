@@ -297,3 +297,105 @@ O `sql/4-Testes.sql` executa os testes abaixo. As datas das matrículas de teste
 | ![A1](prints/A1-InnoDb.png) | As 9 tabelas, todas em InnoDB |
 | ![A1](prints/A1-Gatilhos.png) | Trigger, eventos e procedure criados |
 | ![A1](prints/A1-DadosCadastrados.png) | Dados de teste carregados |
+
+
+### Regras automatizadas
+ 
+| Teste | Antes | Depois |
+|---|---|---|
+| Estado inicial | ![A1](prints/A1-Banco_Zerado.png) | |
+| Cancelamento de aula (2 inscritos notificados) | | ![A3](prints/A3_Cancelamento.png) |
+| Aviso de vencimento (15, 7 e 1 dia) | | ![A3](prints/A3_Vencimento,.png) |
+| Bloqueio por falta de renovação | ![A3](prints/A3_bloqueio_antes.png) | ![A3](prints/A3_bloqueio_depois.png) |
+| Renovação de matrícula | | ![B6](prints/A3_Renovação.png) |
+ 
+### ACID: atomicidade e consistência
+ 
+| Evidência | O que prova |
+|---|---|
+| ![B7](prints/A3_Rollback.png) | Atomicidade: a alteração dentro da transação é desfeita pelo `ROLLBACK` |
+| ![B8](prints/A3_Integridade-1.png) | Consistência: o banco recusa matrícula de aluno inexistente e a exclusão de aluno que tem matrícula |
+ 
+### Consultas de demonstração
+ 
+As consultas C1 a C9 estão no final do `04_testes.sql`: alunos com matrícula confirmada, aulas por instrutor, inscritos e vagas restantes por aula, alunos atendidos por instrutor, idade calculada a partir da data de nascimento, frequência com tempo de treino, visitas por aluno, histórico de matrículas e fila de notificações pendentes. Os resultados estão em [`prints/`](prints/).
+ 
+---
+ 
+## Decisões de projeto
+ 
+| Decisão | Justificativa |
+|---|---|
+| CPF como chave de `Aluno` e `Instrutor` | Identificador natural e único, evita cadastro duplicado |
+| `DataNasc` em vez de `Idade` | A idade muda com o tempo; calculá-la na consulta evita dado desatualizado |
+| `Matricula` como entidade própria | O vínculo aluno-plano tem período e status e muda ao longo do tempo |
+| Status da matrícula: `confirmada`, `provável`, `cancelada` | Reflete o processo comercial real, com uma etapa antes do pagamento |
+| `Modalidade` separada de `Aula` | Separa o tipo da atividade da ocorrência agendada |
+| `Frequencia` sem referência à aula | O controle de lotação das aulas é responsabilidade do instrutor |
+| Quantidade de alunos fora de `Instrutor` | É um dado calculável pelas relações e ficaria desatualizado se armazenado |
+| `FormaPag` em vez do número do cartão | Dado sensível que não precisa ser armazenado |
+| Renovação atualiza a `DataFim` | Mantém uma matrícula por período contratado, ao custo de não guardar o histórico de renovações |
+| `Notificacao` como fila | O banco registra a mensagem; o envio fica com um sistema externo |
+| `RESTRICT` em matrícula e aula; `CASCADE` em frequência, inscrições e notificações | Impede apagar dados com vínculo comercial e limpa registros que só existem em função de outro |
+| Eventos com `STARTS` na meia-noite seguinte | Evita que os eventos disparem na criação e alterem os dados de teste |
+ 
+---
+ 
+## Uso de IA no projeto
+ 
+Usei **Claude (Anthropic)** e **Gemini Pro (Google)** como assistentes para escrever, revisar e entender trechos de código. As decisões de modelagem, as regras de negócio, a escolha das ferramentas e a **validação de cada resultado** foram minhas: todo script foi executado e conferido no MySQL, e os erros encontrados no caminho (sintaxe, cardinalidades invertidas, chaves estrangeiras no lado errado, eventos disparando na criação) foram diagnosticados e corrigidos com base nos resultados reais. Os prints deste repositório mostram essa validação.
+ 
+---
+ 
+## Limitações e próximos passos
+ 
+**Limitações conhecidas**
+ 
+- O banco **não envia mensagens**: os gatilhos registram as notificações em `Notificacao`. O envio por WhatsApp, e-mail ou aviso na catraca depende de um sistema externo que leia as pendentes (`Enviada = FALSE`) e as marque como enviadas.
+- Não há interface nem API: o projeto cobre a camada de dados e as regras de negócio.
+- Renovar prorrogando a `DataFim` não preserva o histórico dos períodos anteriores.
+- `HoraTrabalho` é um texto livre (simplificação assumida; veja `docs/normalizacao.pdf`).
+- Os eventos dependem do `event_scheduler` ligado no servidor.
+ 
+**Próximos passos**
+ 
+- [ ] API em Python ou Node.js consumindo o banco
+- [ ] Serviço de envio que consuma a fila de `Notificacao`
+- [ ] Tabela `HorarioInstrutor` (instrutor, dia da semana, início e fim)
+- [ ] Histórico de renovações em uma tabela própria
+- [ ] Índices e análise de desempenho com `EXPLAIN`
+- [ ] Views para relatórios (alunos ativos, ocupação das aulas)
+- [ ] Testes automatizados dos scripts no CI (GitHub Actions)
+ 
+---
+ 
+## Estrutura do repositório
+ 
+```
+sistema-academia-mysql/
+├── README.md
+├── docker-compose.yml
+├── LICENSE
+├── .gitignore
+├── sql/
+│   ├── 01_criar_tabelas.sql       # banco e 9 tabelas
+│   ├── 02_dados_teste.sql         # carga de dados fictícios
+│   ├── 03_gatilhos_eventos.sql    # trigger, eventos e procedure
+│   └── 04_testes.sql              # testes e consultas de demonstração
+├── docs/
+│   ├── modelo_conceitual.png
+│   ├── modelo_logico.png
+│   └── normalizacao.pdf
+└── prints/                        # evidências dos testes
+```
+ 
+---
+
+## Autor
+ 
+Paulo Silas Tavares,
+Estudante de Ciência da Computação
+ 
+[LinkedIn](www.linkedin.com/in/paulo-silas-tavares-b62880350) | [GitHub](https://github.com/tavarespaulosilas-maker) | tavarespaulosilas@gmail.com
+ 
+**Palavras-chave:** SQL, MySQL 8, modelagem de dados, DER, normalização, 3FN, ACID, transações, triggers, eventos agendados, stored procedures, integridade referencial, InnoDB, Docker, Docker Compose, DBeaver, Git, GitHub, banco de dados relacional.
