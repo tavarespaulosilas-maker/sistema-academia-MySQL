@@ -64,7 +64,8 @@ Projeto de **modelagem e implementação de um banco de dados relacional** para 
 | Relacionamento N:N resolvido com tabela associativa | Tabela `Participa`, com chave primária composta |
 | Dado derivado evitado | `DataNasc` em vez de `Idade`; a idade é calculada na consulta |
 | Propriedades ACID | InnoDB, transações explícitas e teste de `ROLLBACK` |
- 
+
+ <img src="docs/modelo-conceitual.png" alt="Modelo conceitusl do Banco de Dados" width="700" />
 ### SQL
  
 | Recurso | Exemplo no projeto |
@@ -108,7 +109,7 @@ Projeto de **modelagem e implementação de um banco de dados relacional** para 
     INSTRUTOR ||--o{ AULA : ministra
     MODALIDADE ||--o{ AULA : classifica
     
-![Modelo Lógico do Banco de Dados](docs/modelo-logico.png)
+<img src="docs/modelo-logico.png" alt="Modelo Lógico do Banco de Dados" width="850" />
 
 ### Entidades
  
@@ -135,6 +136,6 @@ O modelo atende à **1FN, 2FN e 3FN**. Correções aplicadas durante o projeto:
 | 3FN | `StatusMatric.` dentro de `Aluno`, repetindo o status da matrícula | Removido; o status fica só em `Matricula` |
 | 3FN | `Idade` é um dado derivado | Substituída por `DataNasc`; a idade é calculada na consulta |
  
-A análise completa, com as decisões conscientes, está em [`docs/normalizacao.pdf`](docs/Normalizacao.pdf).
+A análise completa, com as decisões conscientes, está em [`docs/normalizacao.pdf`](docs/normalizacao_sistema_academia.pdf).
  
 ---
