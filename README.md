@@ -139,3 +139,160 @@ O modelo atende à **1FN, 2FN e 3FN**. Correções aplicadas durante o projeto:
 A análise completa, com as decisões conscientes, está em [`docs/normalizacao.pdf`](docs/normalizacao_sistema_academia.pdf).
  
 ---
+
+## Regras de negócio automatizadas
+ 
+As regras rodam **dentro do banco**, sem depender de uma aplicação.
+ 
+| Regra | Objeto | Causa | Efeito |
+|---|---|---|---|
+| Cancelamento de aula | Trigger `trg_aula_cancelada` | O status de uma aula muda para `cancelada` | Registra uma notificação para cada aluno inscrito naquela aula |
+| Aviso de vencimento | Evento `evt_aviso_vencimento` (diário) | Matrícula confirmada com 15, 7 ou 1 dia(s) para o fim | Registra uma notificação ao aluno (3 avisos por matrícula) |
+| Bloqueio por falta de renovação | Evento `evt_bloqueio_renovacao` (diário) | Matrícula confirmada vencida e nenhuma outra válida | Aluno vira `inativo` e a matrícula vira `cancelada` |
+| Renovação | Procedure `sp_renovar_matricula` | Chamada com `CALL` | Prorroga a `DataFim` da mesma matrícula e reativa o aluno, em transação |
+ 
+O ciclo completo de uma matrícula fica assim:
+ 
+```
+Faltam 15, 7 e 1 dia(s)  ->  aluno é avisado
+        |
+        +-- renova (CALL sp_renovar_matricula)  ->  DataFim prorrogada, aluno ativo
+        |
+        +-- não renova                          ->  matrícula cancelada, aluno inativo
+```
+ 
+---
+
+## Destaques técnicos
+ 
+### Trigger: notifica só os inscritos da aula cancelada
+ 
+```sql
+CREATE TRIGGER trg_aula_cancelada
+AFTER UPDATE ON Aula
+FOR EACH ROW
+BEGIN
+    IF NEW.Status = 'cancelada' AND OLD.Status <> 'cancelada' THEN
+        INSERT INTO Notificacao (fk_Aluno_Id_Aluno, Mensagem)
+        SELECT pa.fk_Aluno_Id_Aluno,
+               CONCAT('A aula de ', DATE_FORMAT(NEW.DataHora, '%d/%m/%Y às %H:%i'), ' foi cancelada.')
+        FROM Participa pa
+        WHERE pa.fk_Aula_Id_Aula = NEW.Id_Aula;
+    END IF;
+END
+```
+ 
+A comparação `OLD.Status <> 'cancelada'` evita notificações repetidas quando uma aula já cancelada é atualizada por outro motivo.
+ 
+### Procedure: renovação atômica e com tratamento de erro
+ 
+```sql
+CREATE PROCEDURE sp_renovar_matricula(IN p_id_matricula INT, IN p_meses INT)
+BEGIN
+    DECLARE EXIT HANDLER FOR SQLEXCEPTION
+    BEGIN
+        ROLLBACK;
+    END;
+    START TRANSACTION;
+    UPDATE Matricula
+    SET DataFim = DATE_ADD(GREATEST(DataFim, CURDATE()), INTERVAL p_meses MONTH),
+        Status = 'confirmada'
+    WHERE Id_Matricula = p_id_matricula;
+    UPDATE Aluno
+    SET Status = 'ativo'
+    WHERE Id_Aluno = (SELECT fk_Aluno_Id_Aluno FROM Matricula WHERE Id_Matricula = p_id_matricula);
+    COMMIT;
+END
+```
+ 
+O `GREATEST(DataFim, CURDATE())` resolve dois casos: matrícula ainda válida (soma a partir do fim atual) e matrícula já vencida (soma a partir de hoje).
+ 
+### Consulta: vagas restantes por aula
+ 
+```sql
+SELECT au.Id_Aula, mo.TipoAula AS Modalidade, au.Vagas,
+       COUNT(pa.fk_Aluno_Id_Aluno) AS Inscritos,
+       au.Vagas - COUNT(pa.fk_Aluno_Id_Aluno) AS VagasRestantes
+FROM Aula au
+JOIN Modalidade mo     ON mo.Id_Modalidade = au.fk_Modalidade_Id_Modalidade
+LEFT JOIN Participa pa ON pa.fk_Aula_Id_Aula = au.Id_Aula
+GROUP BY au.Id_Aula, mo.TipoAula, au.Vagas
+ORDER BY au.Id_Aula;
+```
+ 
+O `LEFT JOIN` mantém no resultado as aulas ainda sem inscritos.
+ 
+### Subconsulta correlacionada: bloqueio sem prejudicar quem já renovou
+ 
+```sql
+UPDATE Aluno a
+SET a.Status = 'inativo'
+WHERE a.Status = 'ativo'
+  AND EXISTS (SELECT 1 FROM Matricula m
+              WHERE m.fk_Aluno_Id_Aluno = a.Id_Aluno
+                AND m.Status = 'confirmada' AND m.DataFim < CURDATE())
+  AND NOT EXISTS (SELECT 1 FROM Matricula m
+                  WHERE m.fk_Aluno_Id_Aluno = a.Id_Aluno
+                    AND m.Status = 'confirmada' AND m.DataFim >= CURDATE());
+```
+ 
+O aluno só é inativado se tem matrícula vencida **e** nenhuma matrícula válida.
+ 
+---
+
+ ## Como executar
+ 
+### Opção 1: Docker (recomendada)
+ 
+Pré-requisito: Docker e Docker Compose instalados.
+ 
+```bash
+git clone https://github.com/SEU_USUARIO/sistema-academia-mysql.git
+cd sistema-academia-mysql
+docker compose up -d
+```
+ 
+Na primeira execução, o MySQL carrega os scripts `01`, `02` e `03` automaticamente. Para conectar no DBeaver (ou em qualquer cliente MySQL):
+ 
+| Campo | Valor |
+|---|---|
+| Host | `localhost` |
+| Porta | `3307` |
+| Usuário | `root` |
+| Senha | `root123` (somente para uso local) |
+| Banco | `Academia` |
+ 
+Em seguida, abra o `sql/04_testes.sql` no cliente e execute (no DBeaver: **Alt + X** para o script inteiro, ou **Ctrl + Enter** para um comando por vez).
+ 
+| Comando | Para quê |
+|---|---|
+| `docker compose logs -f mysql` | Acompanhar a criação e ver eventuais erros |
+| `docker compose down` | Parar o contêiner, mantendo os dados |
+| `docker compose down -v` | Parar e apagar os dados; o próximo `up` recria tudo do zero |
+ 
+Se o cliente exibir `Public Key Retrieval is not allowed`, defina `allowPublicKeyRetrieval=true` nas propriedades do driver.
+ 
+### Opção 2: MySQL já instalado
+ 
+Requisitos: MySQL 8.0 e usuário administrador (necessário para ligar o `event_scheduler`). Execute, **nesta ordem** e com o arquivo inteiro:
+ 
+1. `sql/01_criar_tabelas.sql`
+2. `sql/02_dados_teste.sql`
+3. `sql/03_gatilhos_eventos.sql`
+4. `sql/04_testes.sql` (opcional, altera os dados)
+ 
+> O `01` executa `DROP DATABASE IF EXISTS Academia`. Não rode em um servidor com um banco de mesmo nome que você queira manter.
+ 
+---
+
+## Testes e evidências
+ 
+O `sql/04_testes.sql` executa os testes abaixo. As datas das matrículas de teste são relativas ao dia da carga, então os cenários funcionam em qualquer data. Como os eventos rodam uma vez por dia, os testes executam o corpo de cada evento manualmente.
+
+### Estrutura do banco
+ 
+| Evidência | O que prova |
+|---|---|
+| ![A1](prints/A1_tabelas_innodb.png) | As 9 tabelas, todas em InnoDB |
+| ![A2](prints/A2_objetos_criados.png) | Trigger, eventos e procedure criados |
+| ![A3](prints/A3_dados_carregados.png) | Dados de teste carregados |
