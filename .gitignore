@@ -1,0 +1,14 @@
+# Sistema
+.DS_Store
+Thumbs.db
+
+# DBeaver
+.dbeaver/
+Scripts/
+
+# Editores
+.vscode/
+.idea/
+
+# Dados locais do Docker
+mysql-data/
